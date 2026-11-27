@@ -8,6 +8,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const uploadFeedback = document.getElementById('upload-feedback');
     const controlsArea = document.getElementById('controls-area');
     const formatSelect = document.getElementById('format-select');
+    const qualityControl = document.getElementById('quality-control');
+    const qualitySlider = document.getElementById('quality-slider');
+    const qualityValue = document.getElementById('quality-value');
     const convertAllBtn = document.getElementById('convert-all-btn');
     const fileListSection = document.getElementById('file-list-section');
     const previewContainer = document.getElementById('preview-container');
@@ -41,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fileInput.value = '';
     });
     formatSelect.addEventListener('change', handleFormatChange);
+    qualitySlider.addEventListener('input', handleQualityInput);
     convertAllBtn.addEventListener('click', convertAllFiles);
     clearAllBtn.addEventListener('click', clearAllFiles);
     downloadAllBtn.addEventListener('click', downloadAllAsZip);
@@ -301,7 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return new Blob([new Uint8Array(out)], { type: 'image/gif' });
     }
 
-    async function convertImageInBrowser(file, targetFormat) {
+    async function convertImageInBrowser(file, targetFormat, qualityPercent = 85) {
         const img = await loadImage(file);
         const canvas = document.createElement('canvas');
         canvas.width = img.naturalWidth || img.width;
@@ -314,7 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return canvasToBlob(canvas, 'image/png');
         }
         if (targetFormat === 'webp') {
-            return canvasToBlob(canvas, 'image/webp', 0.85);
+            return canvasToBlob(canvas, 'image/webp', qualityPercent / 100);
         }
         if (targetFormat === 'tiff') {
             const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -490,12 +494,11 @@ document.addEventListener('DOMContentLoaded', () => {
         updateUIState();
     }
 
-    function handleFormatChange() {
-        const newFormat = formatSelect.value;
+    function resetConvertedItems() {
         let hasReset = false;
 
         filesMap.forEach((fileData, fileId) => {
-            if (fileData.status === 'success' && fileData.targetFormat !== newFormat) {
+            if (fileData.status === 'success') {
                 revokeItemUrl(fileData);
                 fileData.status = 'pending';
                 fileData.blob = null;
@@ -527,16 +530,37 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
+        return hasReset;
+    }
+
+    function handleFormatChange() {
+        const newFormat = formatSelect.value;
+        const hasReset = resetConvertedItems();
+
         if (hasReset) {
             showFeedback(`Format changed to ${newFormat.toUpperCase()}. Click Convert to process files.`, true);
         }
         updateUIState();
     }
 
+    function handleQualityInput() {
+        const q = parseInt(qualitySlider.value, 10);
+        qualityValue.textContent = `${q}%`;
+
+        if (formatSelect.value === 'webp') {
+            const hasReset = resetConvertedItems();
+            if (hasReset) {
+                showFeedback(`WebP quality changed to ${q}%. Click Convert to update files.`, true);
+            }
+            updateUIState();
+        }
+    }
+
     async function convertAllFiles() {
         showFeedback('');
         convertAllBtn.disabled = true;
         const targetFormat = formatSelect.value;
+        const qualityPercent = parseInt(qualitySlider.value, 10);
         const convertBtnSpan = convertAllBtn.querySelector('span');
         convertBtnSpan.textContent = 'Converting...';
 
@@ -544,7 +568,7 @@ document.addEventListener('DOMContentLoaded', () => {
             .filter(([, data]) => data.status === 'pending' || data.status === 'error');
 
         for (const [fileId, data] of entriesToConvert) {
-            await convertSingleFile(fileId, data, targetFormat);
+            await convertSingleFile(fileId, data, targetFormat, qualityPercent);
         }
 
         convertAllBtn.disabled = false;
@@ -552,7 +576,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateUIState();
     }
 
-    async function convertSingleFile(fileId, fileData, targetFormat) {
+    async function convertSingleFile(fileId, fileData, targetFormat, qualityPercent) {
         const fileItem = previewContainer.querySelector(`[data-id="${CSS.escape(fileId)}"]`);
         if (!fileItem) return;
 
@@ -568,7 +592,7 @@ document.addEventListener('DOMContentLoaded', () => {
             await new Promise(resolve => setTimeout(resolve, 20));
             progressBarFill.style.transform = 'scaleX(0.5)';
 
-            const blob = await convertImageInBrowser(fileData.file, targetFormat);
+            const blob = await convertImageInBrowser(fileData.file, targetFormat, qualityPercent);
             revokeItemUrl(fileData);
             const url = URL.createObjectURL(blob);
 
@@ -653,7 +677,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateUIState() {
         const hasFiles = filesMap.size > 0;
+        const isWebp = formatSelect.value === 'webp';
         controlsArea.classList.toggle('hidden', !hasFiles);
+        qualityControl.classList.toggle('hidden', !hasFiles || !isWebp);
         fileListSection.classList.toggle('hidden', !hasFiles);
 
         const hasPendingOrError = Array.from(filesMap.values()).some(
