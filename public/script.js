@@ -448,8 +448,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const fileId = `${file.name}-${file.lastModified}-${file.size}`;
             if (!filesMap.has(fileId)) {
-                filesMap.set(fileId, { file, status: 'pending', objectUrl: null, blob: null, targetFormat: null });
-                createFilePreview(file, fileId);
+                const chosenFormat = formatSelect.value;
+                filesMap.set(fileId, {
+                    file,
+                    status: 'pending',
+                    objectUrl: null,
+                    blob: null,
+                    targetFormat: chosenFormat,
+                });
+                createFilePreview(file, fileId, chosenFormat);
             }
         }
 
@@ -459,7 +466,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateUIState();
     }
 
-    function createFilePreview(file, fileId) {
+    function createFilePreview(file, fileId, initialFormat) {
         const clone = template.content.cloneNode(true);
         const fileItem = clone.querySelector('.file-item');
         fileItem.dataset.id = fileId;
@@ -473,6 +480,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         fileItem.querySelector('.file-name').textContent = file.name;
         fileItem.querySelector('.file-size').textContent = formatFileSize(file.size);
+
+        const itemFormatSelect = fileItem.querySelector('.item-format-select');
+        itemFormatSelect.value = initialFormat;
+        itemFormatSelect.addEventListener('change', (e) => {
+            handleSingleFormatChange(fileId, e.target.value);
+        });
 
         const removeBtn = fileItem.querySelector('.remove-file-btn');
         removeBtn.addEventListener('click', () => removeSingleFile(fileId));
@@ -494,72 +507,62 @@ document.addEventListener('DOMContentLoaded', () => {
         updateUIState();
     }
 
-    function resetConvertedItems() {
-        let hasReset = false;
+    function handleSingleFormatChange(fileId, newFormat) {
+        const fileData = filesMap.get(fileId);
+        if (!fileData) return;
 
-        filesMap.forEach((fileData, fileId) => {
-            if (fileData.status === 'success') {
-                revokeItemUrl(fileData);
-                fileData.status = 'pending';
-                fileData.blob = null;
-                fileData.targetFormat = null;
-                hasReset = true;
+        const wasConverted = fileData.status === 'success';
+        revokeItemUrl(fileData);
+        fileData.status = 'pending';
+        fileData.blob = null;
+        fileData.targetFormat = newFormat;
 
-                const fileItem = previewContainer.querySelector(`[data-id="${CSS.escape(fileId)}"]`);
-                if (fileItem) {
-                    const statusText = fileItem.querySelector('.file-status-text');
-                    const progressBarContainer = fileItem.querySelector('.progress-bar-container');
-                    const progressBarFill = fileItem.querySelector('.progress-bar-fill');
-                    const fileAction = fileItem.querySelector('.file-action');
+        const fileItem = previewContainer.querySelector(`[data-id="${CSS.escape(fileId)}"]`);
+        if (fileItem) {
+            const statusText = fileItem.querySelector('.file-status-text');
+            const progressBarContainer = fileItem.querySelector('.progress-bar-container');
+            const progressBarFill = fileItem.querySelector('.progress-bar-fill');
+            const downloadBtn = fileItem.querySelector('.download-single-btn');
+            const errorIcon = fileItem.querySelector('.error-icon');
 
-                    statusText.textContent = 'Waiting to convert';
-                    statusText.classList.remove('is-success', 'is-error');
-                    progressBarContainer.style.display = 'none';
-                    progressBarFill.style.transform = 'scaleX(0)';
+            statusText.textContent = 'Waiting to convert';
+            statusText.classList.remove('is-success', 'is-error');
+            progressBarContainer.style.display = 'none';
+            progressBarFill.style.transform = 'scaleX(0)';
+            if (downloadBtn) downloadBtn.remove();
+            if (errorIcon) errorIcon.remove();
+        }
 
-                    fileAction.innerHTML = '';
-                    const removeBtn = document.createElement('button');
-                    removeBtn.type = 'button';
-                    removeBtn.className = 'remove-file-btn';
-                    removeBtn.setAttribute('aria-label', 'Remove file');
-                    removeBtn.title = 'Remove file';
-                    removeBtn.innerHTML = `<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-                    removeBtn.addEventListener('click', () => removeSingleFile(fileId));
-                    fileAction.appendChild(removeBtn);
-                }
-            }
-        });
-
-        return hasReset;
+        if (wasConverted) {
+            showFeedback(`Updated ${fileData.file.name} to ${newFormat.toUpperCase()}. Click Convert to re-process.`, true);
+        }
+        updateUIState();
     }
 
     function handleFormatChange() {
         const newFormat = formatSelect.value;
-        const hasReset = resetConvertedItems();
 
-        if (hasReset) {
-            showFeedback(`Format changed to ${newFormat.toUpperCase()}. Click Convert to process files.`, true);
-        }
+        filesMap.forEach((fileData, fileId) => {
+            // Only update pending/error files; keep already-converted files intact
+            if (fileData.status !== 'success') {
+                fileData.targetFormat = newFormat;
+                const fileItem = previewContainer.querySelector(`[data-id="${CSS.escape(fileId)}"]`);
+                const itemSelect = fileItem && fileItem.querySelector('.item-format-select');
+                if (itemSelect) itemSelect.value = newFormat;
+            }
+        });
+
         updateUIState();
     }
 
     function handleQualityInput() {
         const q = parseInt(qualitySlider.value, 10);
         qualityValue.textContent = `${q}%`;
-
-        if (formatSelect.value === 'webp') {
-            const hasReset = resetConvertedItems();
-            if (hasReset) {
-                showFeedback(`WebP quality changed to ${q}%. Click Convert to update files.`, true);
-            }
-            updateUIState();
-        }
     }
 
     async function convertAllFiles() {
         showFeedback('');
         convertAllBtn.disabled = true;
-        const targetFormat = formatSelect.value;
         const qualityPercent = parseInt(qualitySlider.value, 10);
         const convertBtnSpan = convertAllBtn.querySelector('span');
         convertBtnSpan.textContent = 'Converting...';
@@ -568,7 +571,8 @@ document.addEventListener('DOMContentLoaded', () => {
             .filter(([, data]) => data.status === 'pending' || data.status === 'error');
 
         for (const [fileId, data] of entriesToConvert) {
-            await convertSingleFile(fileId, data, targetFormat, qualityPercent);
+            const itemFormat = data.targetFormat || formatSelect.value;
+            await convertSingleFile(fileId, data, itemFormat, qualityPercent);
         }
 
         convertAllBtn.disabled = false;
@@ -605,6 +609,11 @@ document.addEventListener('DOMContentLoaded', () => {
             statusText.textContent = `${targetFormat.toUpperCase()} ready (${formatFileSize(blob.size)})`;
             statusText.classList.add('is-success');
 
+            const oldDownload = fileAction.querySelector('.download-single-btn');
+            if (oldDownload) oldDownload.remove();
+            const oldError = fileAction.querySelector('.error-icon');
+            if (oldError) oldError.remove();
+
             const baseName = fileData.file.name.replace(/\.[^/.]+$/, '');
             const downloadBtn = document.createElement('a');
             downloadBtn.href = url;
@@ -612,8 +621,8 @@ document.addEventListener('DOMContentLoaded', () => {
             downloadBtn.className = 'download-single-btn';
             downloadBtn.textContent = 'Download';
 
-            fileAction.innerHTML = '';
-            fileAction.appendChild(downloadBtn);
+            const removeBtn = fileAction.querySelector('.remove-file-btn');
+            fileAction.insertBefore(downloadBtn, removeBtn);
         } catch (error) {
             fileData.status = 'error';
             progressBarContainer.style.display = 'none';
@@ -621,7 +630,15 @@ document.addEventListener('DOMContentLoaded', () => {
             statusText.textContent = 'Conversion failed';
             statusText.classList.add('is-error');
 
-            fileAction.innerHTML = `<svg class="status-icon error-icon" aria-label="Conversion failed" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+            const oldDownload = fileAction.querySelector('.download-single-btn');
+            if (oldDownload) oldDownload.remove();
+            const oldError = fileAction.querySelector('.error-icon');
+            if (oldError) oldError.remove();
+
+            const errorSpan = document.createElement('span');
+            errorSpan.innerHTML = `<svg class="status-icon error-icon" aria-label="Conversion failed" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+            const removeBtn = fileAction.querySelector('.remove-file-btn');
+            fileAction.insertBefore(errorSpan.firstElementChild, removeBtn);
         }
     }
 
@@ -677,7 +694,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateUIState() {
         const hasFiles = filesMap.size > 0;
-        const isWebp = formatSelect.value === 'webp';
+        const hasWebpPending = Array.from(filesMap.values()).some(
+            d => d.status !== 'success' && (d.targetFormat || formatSelect.value) === 'webp'
+        );
+        const isWebp = formatSelect.value === 'webp' || hasWebpPending;
         controlsArea.classList.toggle('hidden', !hasFiles);
         qualityControl.classList.toggle('hidden', !hasFiles || !isWebp);
         fileListSection.classList.toggle('hidden', !hasFiles);
