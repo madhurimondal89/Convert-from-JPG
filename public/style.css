@@ -41,6 +41,8 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: var(--space-md);
+    flex-wrap: wrap;
 }
 
 .logo {
@@ -53,14 +55,22 @@ body {
     width: auto;
 }
 
+.main-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
 .main-nav a {
     display: inline-block;
-    padding: var(--space-xs) var(--space-md);
+    padding: var(--space-xs) var(--space-sm);
     text-decoration: none;
     color: var(--color-ink);
     font-family: var(--font-body);
     font-weight: 500;
     font-size: var(--text-sm);
+    white-space: nowrap;
     border-radius: var(--radius-input);
     transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
@@ -722,6 +732,8 @@ input[type="range"]::-moz-range-thumb {
 
 @media (max-width: 600px) {
     .site-header { padding: var(--space-xs) var(--space-md); }
+    .header-content { gap: var(--space-xs); }
+    .main-nav a { padding: var(--space-2xs) var(--space-xs); font-size: var(--text-xs); }
     .page-content { margin: var(--space-md) auto var(--space-xl); padding: 0 var(--space-sm); }
     .container { padding: var(--space-lg) var(--space-md); }
     .upload-area { padding: var(--space-lg) var(--space-md); }
