@@ -1,18 +1,16 @@
 {
   "name": "convert-from-jpg",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "100% client-side JPG to PNG, WEBP, GIF, and TIFF converter",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "archiver": "^7.0.1",
-    "express": "^5.1.0",
-    "multer": "^2.0.2",
-    "sharp": "^0.34.3"
+    "express": "^5.1.0"
   }
 }

@@ -1,121 +1,71 @@
 const express = require('express');
-const multer = require('multer');
-const sharp = require('sharp');
-const archiver = require('archiver');
 const path = require('path');
 
 const app = express();
 const port = process.env.PORT || 3000;
+const publicDir = path.join(__dirname, 'public');
 
-const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
-const MAX_FILES = 20;
+const IMMUTABLE_ASSETS = /\.(css|js|png|jpe?g|webp|gif|svg|ico|woff2?)$/i;
+const NO_CACHE_FILES = /\.(html|xml|txt)$/i;
 
-const storage = multer.memoryStorage();
-const upload = multer({
-    storage,
-    limits: {
-        fileSize: MAX_FILE_SIZE,
-        files: MAX_FILES,
+const CSP_POLICY = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://ep2.adtrafficquality.google https://www.google.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google",
+    "frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://ep2.adtrafficquality.google",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'self'",
+].join('; ');
+
+// Security headers for all responses
+app.use((req, res, next) => {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Content-Security-Policy', CSP_POLICY);
+    next();
+});
+
+// Static assets with proper cache headers
+app.use(express.static(publicDir, {
+    setHeaders: (res, filePath) => {
+        if (IMMUTABLE_ASSETS.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (NO_CACHE_FILES.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        }
     },
-});
+}));
 
-app.use(express.static('public'));
-
-// Helper function to perform conversion based on format
-async function convertImage(buffer, format) {
-    const sharpInstance = sharp(buffer);
-    switch (format) {
-        case 'png':
-            return sharpInstance.png().toBuffer();
-        case 'webp':
-            return sharpInstance.webp({ quality: 80 }).toBuffer();
-        case 'gif':
-            return sharpInstance.gif().toBuffer();
-        case 'tiff':
-            return sharpInstance.tiff({ quality: 80 }).toBuffer();
-        default:
-            throw new Error('Unsupported format');
-    }
-}
-
-// Map formats to their content types
-const contentTypes = {
-    png: 'image/png',
-    webp: 'image/webp',
-    gif: 'image/gif',
-    tiff: 'image/tiff',
-};
-
-app.post('/convert-single', upload.single('image'), async (req, res) => {
-    if (!req.file) return res.status(400).json({ error: 'No file uploaded.' });
-
-    const targetFormat = req.body.format;
-    if (!targetFormat || !contentTypes[targetFormat]) {
-        return res.status(400).json({ error: 'Invalid target format specified.' });
-    }
-
-    try {
-        const outputBuffer = await convertImage(req.file.buffer, targetFormat);
-        res.set('Content-Type', contentTypes[targetFormat]);
-        res.send(outputBuffer);
-    } catch (err) {
-        console.error('Failed to convert file:', err);
-        res.status(500).json({ error: 'Failed to convert the image.' });
-    }
-});
-
-app.post('/convert-and-zip', upload.array('images', MAX_FILES), async (req, res) => {
-    if (!req.files || req.files.length === 0) {
-        return res.status(400).json({ error: 'No files were uploaded.' });
-    }
-
-    const targetFormat = req.body.format;
-    if (!targetFormat || !contentTypes[targetFormat]) {
-        return res.status(400).json({ error: 'Invalid target format specified.' });
-    }
-
-    const convertedEntries = [];
-    for (const file of req.files) {
-        try {
-            const originalName = path.parse(file.originalname).name;
-            const outputFileName = `${originalName}.${targetFormat}`;
-            const outputBuffer = await convertImage(file.buffer, targetFormat);
-            convertedEntries.push({ name: outputFileName, buffer: outputBuffer });
-        } catch (err) {
-            console.error(`Failed to convert ${file.originalname}:`, err);
-        }
-    }
-
-    if (convertedEntries.length === 0) {
-        return res.status(500).json({ error: 'Failed to convert any of the uploaded images.' });
-    }
-
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', 'attachment; filename=converted-images.zip');
-
-    const archive = archiver('zip', { zlib: { level: 9 } });
-    archive.on('error', (err) => {
-        console.error('Archive error:', err);
-        if (!res.headersSent) {
-            res.status(500).json({ error: err.message });
-        } else {
-            res.end();
-        }
-    });
-    archive.pipe(res);
-
-    for (const entry of convertedEntries) {
-        archive.append(entry.buffer, { name: entry.name });
-    }
-
-    await archive.finalize();
-});
-
-app.use((err, req, res, next) => {
-    if (err instanceof multer.MulterError) {
-        return res.status(400).json({ error: err.message });
-    }
-    return next(err);
+// Custom 404 handler with proper title and status
+app.use((req, res) => {
+    res.status(404).type('html').send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>404 - Page Not Found | JPG Converter</title>
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <main class="page-content">
+        <div class="main-column">
+            <div class="container">
+                <div class="intro-text">
+                    <h1>404 - Page Not Found</h1>
+                    <p>The page you requested does not exist on JPG Converter.</p>
+                </div>
+                <p><a class="action-button convert-btn" href="/">Back to JPG Converter</a></p>
+            </div>
+        </div>
+    </main>
+</body>
+</html>`);
 });
 
 app.listen(port, () => {
