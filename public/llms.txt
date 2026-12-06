@@ -1,18 +1,26 @@
 # JPG Converter - Convert from JPG
 
-> Free online tool to convert JPG and JPEG images to PNG, WEBP, GIF, and TIFF formats with batch processing and ZIP download.
+> Free, 100% client-side online tool to convert JPG and JPEG images to PNG, WEBP, GIF, and TIFF directly in your browser.
 
 ## Overview
 
-- [JPG Converter](https://convert-from-jpg.imagecompress.in/): Main web application for converting JPG/JPEG images to PNG, WEBP, GIF, and TIFF.
-- [ImageCompress.in](https://www.imagecompress.in/): Parent suite of image optimization and conversion tools.
+- [JPG Converter](https://convert-from-jpg.imagecompress.in/): Batch convert up to 20 JPG/JPEG images to PNG, WEBP, GIF, or TIFF with per-file format control, WebP quality slider, and client-side ZIP download.
+- [JPG Conversion Guide](https://convert-from-jpg.imagecompress.in/guide): Format comparison (PNG vs WEBP vs GIF vs TIFF) and best practices for web and print workflows.
+- [Source Code on GitHub](https://github.com/madhurimondal89/Convert-from-JPG): Open-source repository.
 
 ## Key Features
 
-- **Versatile Format Support**: Convert JPG/JPEG images to PNG (lossless), WEBP, GIF, or TIFF.
-- **Batch Conversion**: Upload up to 20 JPG files at once and convert them in a single batch.
-- **Individual & ZIP Download**: Download converted images one by one or all together as a `.zip` archive.
 - **In-Browser Processing**: All image conversion and ZIP packaging run 100% client-side in the browser—files never leave the user's device.
+- **Per-File Format Selection**: Convert multiple JPGs at once to the same format or pick a different target format for each image.
+- **WebP Quality Control**: Adjustable WebP quality slider (10% to 100%).
+- **Client-Side ZIP Download**: Bundle all converted images into a single `.zip` archive in the browser.
+
+## Related ImageCompress.in Tools
+
+- [ImageCompress.in](https://www.imagecompress.in/): Main suite of online image tools.
+- [Image Compressor Pro](https://image-compressor.imagecompress.in/): Compress JPG, PNG, and WEBP images in the browser.
+- [Image to PDF](https://image-to-pdf.imagecompress.in/): Convert images to PDF documents.
+- [Convert to JPG](https://convert-to-jpg.imagecompress.in/): Convert PNG, WEBP, GIF, and other images to JPG.
 
 ## Optional
 

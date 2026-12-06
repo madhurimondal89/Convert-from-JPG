@@ -84,6 +84,11 @@ body {
     background-color: var(--color-paper-3);
 }
 
+.main-nav a[aria-current="page"] {
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent-deep);
+}
+
 /* Three-Column Layout */
 .page-content {
     display: flex;
@@ -744,4 +749,76 @@ input[type="range"]::-moz-range-thumb {
     .footer-actions { flex-direction: column; }
     .file-item { flex-wrap: wrap; }
     .file-action { width: 100%; justify-content: flex-end; }
+}
+
+/* Guide Page */
+.guide-article {
+    text-align: left;
+}
+
+.guide-article .intro-text {
+    text-align: center;
+}
+
+.guide-article h2 {
+    margin-top: var(--space-lg);
+    margin-bottom: var(--space-xs);
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: var(--display-weight);
+}
+
+.guide-article p,
+.guide-article li {
+    color: var(--color-ink-2);
+    font-size: var(--text-md);
+    line-height: 1.65;
+    margin-bottom: var(--space-sm);
+}
+
+.guide-article ul {
+    padding-left: var(--space-lg);
+    margin-bottom: var(--space-md);
+}
+
+.table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    margin: var(--space-md) 0 var(--space-lg);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-input);
+    background-color: var(--color-surface-tray);
+}
+
+.guide-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+}
+
+.guide-table th,
+.guide-table td {
+    padding: var(--space-sm) var(--space-md);
+    text-align: left;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+.guide-table th {
+    font-weight: 500;
+    color: var(--color-ink);
+    background-color: var(--color-paper-3);
+}
+
+.guide-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.guide-cta {
+    margin-top: var(--space-xl);
+    text-align: center;
+}
+
+.guide-cta .action-button {
+    text-decoration: none;
 }
